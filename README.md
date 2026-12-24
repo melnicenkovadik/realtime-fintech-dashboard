@@ -101,7 +101,8 @@ src/app/testing/               test helpers: a fake Web Worker and a batch build
   the 1.5 KB Wasm file per Apply. A message from the old worker that is already on its
   way is ignored, because every handler checks that its worker is still the current one.
 - **An open tab after a new deployment.** The worker file has a hash in its name, so a tab with the
-  old version can fail to load it on the next Apply. The page then asks the user to reload.
+  old version can fail to load it on the next Apply. The page then asks the user to try
+  again or reload.
 - **Wrong calls stop the Wasm module.** The generator checks the instrument count and the batch
   size with `assert`. The form and the service check them first, so an error here means a bug, and
   the page shows it instead of hiding it.
@@ -119,8 +120,8 @@ src/app/testing/               test helpers: a fake Web Worker and a batch build
 - **Sums are plain numbers.** They are exact up to 2^53. With the maximum settings and one
   instrument that takes many hours, and after that the error is far below one cent. I did not
   use BigInt for this.
-- **Normal URLs (`/settings`).** The host sends every address without a file extension to
-  `index.html` (the rewrite in `vercel.json`), so a direct link and a reload of any page work.
+- **Normal URLs (`/settings`).** The host sends every address that is not a file to `index.html`
+  (the rewrite in `vercel.json`), so a direct link and a reload of any page work.
 - **Signal forms.** The form state is signals like the rest of the app. The rules are one plain
   function (`settingError`) that the form, the service and the tests share.
 - **Apply always starts a new run,** also with unchanged values. It is the way to restart and
