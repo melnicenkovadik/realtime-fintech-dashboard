@@ -43,7 +43,7 @@
 
   @if (producer.errorMessage(); as message) {
     <div class="error" role="alert">
-      <p><strong>The producer could not start.</strong> {{ message }}</p>
+      <p><strong>The data producer is not running.</strong> {{ message }}</p>
       <button type="button" class="button" (click)="retry()">Try again</button>
     </div>
   }
