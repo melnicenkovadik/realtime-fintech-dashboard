@@ -1,17 +1,18 @@
 import { Component, computed, inject } from '@angular/core';
-import { ProducerService, STATUS_LABELS } from '../producer/producer.service';
+import { ProducerService } from '../producer/producer.service';
 import { updatesPerSecond } from '../producer/settings';
+import { StatusBadge } from '../status-badge/status-badge';
 import { formatImbalance, formatPrice, formatQuantity } from './format';
 
 @Component({
   selector: 'app-dashboard-page',
+  imports: [StatusBadge],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.css',
 })
 export class DashboardPage {
   protected readonly producer = inject(ProducerService);
 
-  protected readonly statusLabel = computed(() => STATUS_LABELS[this.producer.status()]);
   protected readonly isPaused = computed(() => this.producer.status() === 'paused');
   protected readonly canToggle = computed(() => {
     const status = this.producer.status();

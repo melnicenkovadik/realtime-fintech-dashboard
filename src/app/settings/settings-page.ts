@@ -3,15 +3,27 @@ import { FormField, form, validate } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { ProducerService } from '../producer/producer.service';
 import {
-  ProducerSettings,
   SETTING_LIMITS,
+  SETTING_NAMES,
   SettingLimit,
+  SettingName,
   isValidSettings,
   settingError,
 } from '../producer/settings';
 
 // What the form holds while the user types. An empty number input gives null.
-type SettingsDraft = { [K in keyof ProducerSettings]: number | null };
+type SettingsDraft = Record<SettingName, number | null>;
+
+// The text of each form field, in the order of SETTING_NAMES.
+const FIELD_TEXTS: Record<SettingName, { id: string; label: string; note?: string }> = {
+  instrumentCount: { id: 'instrument-count', label: 'Instrument count' },
+  updatesPerBatch: {
+    id: 'updates-per-batch',
+    label: 'Updates per batch',
+    note: 'This is the total for all instruments.',
+  },
+  batchIntervalMs: { id: 'batch-interval', label: 'Batch interval, ms' },
+};
 
 function checkAgainst(limit: SettingLimit) {
   return ({ value }: { value: () => number | null }) => {
@@ -29,28 +41,29 @@ function checkAgainst(limit: SettingLimit) {
 export class SettingsPage {
   private readonly producer = inject(ProducerService);
 
+  protected readonly fields = SETTING_NAMES.map((name) => ({ name, ...FIELD_TEXTS[name] }));
   protected readonly limits = SETTING_LIMITS;
   protected readonly activeSettings = this.producer.settings;
 
   // The draft is a copy of the active settings. The producer sees it only on Apply.
   protected readonly draft = signal<SettingsDraft>({ ...this.producer.settings() });
   protected readonly settingsForm = form(this.draft, (path) => {
-    validate(path.instrumentCount, checkAgainst(SETTING_LIMITS.instrumentCount));
-    validate(path.updatesPerBatch, checkAgainst(SETTING_LIMITS.updatesPerBatch));
-    validate(path.batchIntervalMs, checkAgainst(SETTING_LIMITS.batchIntervalMs));
+    for (const name of SETTING_NAMES) validate(path[name], checkAgainst(SETTING_LIMITS[name]));
   });
 
-  // Number of the run started from this page, hidden again if that run fails.
-  private readonly appliedRunNumber = signal<number | null>(null);
-  protected readonly appliedRun = computed(() =>
-    this.producer.status() === 'error' ? null : this.appliedRunNumber(),
-  );
+  // The run started from this page. The message goes away when that run fails or is replaced.
+  private readonly appliedRun = signal<number | null>(null);
+  protected readonly startedRun = computed(() => {
+    const isCurrent = this.appliedRun() === this.producer.runNumber();
+    return isCurrent && this.producer.status() !== 'error' ? this.appliedRun() : null;
+  });
 
   protected apply(event: Event): void {
     event.preventDefault();
     const draft = this.draft();
-    if (!isValidSettings(draft)) return;
+    // The form also knows about text that the browser cannot read as a number, such as "1e".
+    if (this.settingsForm().invalid() || !isValidSettings(draft)) return;
     this.producer.apply(draft);
-    this.appliedRunNumber.set(this.producer.runNumber());
+    this.appliedRun.set(this.producer.runNumber());
   }
 }

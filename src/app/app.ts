@@ -1,19 +1,15 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ProducerService, STATUS_LABELS } from './producer/producer.service';
+import { ProducerService } from './producer/producer.service';
+import { StatusBadge } from './status-badge/status-badge';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, StatusBadge],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
   // Injected here so the producer starts with the app, whatever page opens first.
   protected readonly producer = inject(ProducerService);
-  protected readonly statusLabel = computed(() => STATUS_LABELS[this.producer.status()]);
-
-  protected retry(): void {
-    this.producer.apply(this.producer.settings());
-  }
 }

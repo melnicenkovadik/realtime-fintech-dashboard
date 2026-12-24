@@ -12,6 +12,7 @@ describe('SettingsPage', () => {
   let producer: ProducerService;
 
   const input = (id: string): HTMLInputElement => page.querySelector<HTMLInputElement>(`#${id}`)!;
+  const errorOf = (id: string): string => page.querySelector(`#${id}-error`)!.textContent!.trim();
   const applyButton = (): HTMLButtonElement =>
     page.querySelector<HTMLButtonElement>('button[type=submit]')!;
 
@@ -77,7 +78,7 @@ describe('SettingsPage', () => {
   ])('shows an error and blocks Apply for %s = "%s"', async (id, value, message) => {
     await type(id, value);
 
-    expect(page.querySelector('.field-error')?.textContent).toContain(message);
+    expect(errorOf(id)).toBe(message);
     expect(applyButton().disabled).toBe(true);
 
     await submit();
@@ -90,7 +91,7 @@ describe('SettingsPage', () => {
     expect(applyButton().disabled).toBe(true);
 
     await type('instrument-count', '50');
-    expect(page.querySelector('.field-error')).toBeNull();
+    expect(errorOf('instrument-count')).toBe('');
     expect(applyButton().disabled).toBe(false);
   });
 
@@ -106,19 +107,32 @@ describe('SettingsPage', () => {
     expect(page.textContent).not.toContain('started.');
   });
 
+  it('hides the message when another run replaced the one started here', async () => {
+    await submit();
+    producer.restart();
+    await fixture.whenStable();
+    expect(producer.runNumber()).toBe(3);
+    expect(page.textContent).not.toContain('started.');
+  });
+
   it('explains input that the browser cannot read as a number, such as "1e"', async () => {
     // jsdom does not report bad number input by itself, so the test sets the flag a browser sets.
     Object.defineProperty(input('instrument-count'), 'validity', { value: { badInput: true } });
     await type('instrument-count', '');
 
-    expect(page.querySelector('.field-error')?.textContent?.trim()).toBe('Enter a number.');
+    expect(errorOf('instrument-count')).toBe('Enter a number.');
     expect(applyButton().disabled).toBe(true);
+
+    await submit();
+    expect(workers.length).toBe(1);
   });
 
   it('links each error to its field for screen readers', async () => {
     await type('batch-interval', '5');
-    const error = page.querySelector('.field-error')!;
-    expect(input('batch-interval').getAttribute('aria-describedby')).toContain(error.id);
+    expect(errorOf('batch-interval')).toBe('Use a value from 50 to 2000.');
+    expect(input('batch-interval').getAttribute('aria-describedby')).toBe(
+      'batch-interval-hint batch-interval-error',
+    );
     expect(input('batch-interval').getAttribute('aria-invalid')).toBe('true');
   });
 });

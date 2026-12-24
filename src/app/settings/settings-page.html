@@ -6,75 +6,36 @@
   </p>
 
   <form (submit)="apply($event)" novalidate>
-    <div class="field">
-      <label for="instrument-count">Instrument count</label>
-      <input
-        id="instrument-count"
-        type="number"
-        inputmode="numeric"
-        step="1"
-        [formField]="settingsForm.instrumentCount"
-        [attr.aria-invalid]="settingsForm.instrumentCount().invalid()"
-        aria-describedby="instrument-count-hint instrument-count-error"
-      />
-      <p class="hint" id="instrument-count-hint">
-        Whole number from {{ limits.instrumentCount.min }} to {{ limits.instrumentCount.max }}.
-      </p>
-      @if (settingsForm.instrumentCount().errors()[0]; as error) {
-        <p class="field-error" id="instrument-count-error" role="alert">
-          {{ error.message ?? 'Enter a number.' }}
+    @for (field of fields; track field.name) {
+      @let control = settingsForm[field.name]();
+      @let limit = limits[field.name];
+      <div class="field">
+        <label [for]="field.id">{{ field.label }}</label>
+        <input
+          [id]="field.id"
+          type="number"
+          inputmode="numeric"
+          step="1"
+          [formField]="settingsForm[field.name]"
+          [attr.aria-invalid]="control.invalid()"
+          [attr.aria-describedby]="field.id + '-hint ' + field.id + '-error'"
+        />
+        <p class="hint" [id]="field.id + '-hint'">
+          Whole number from {{ limit.min }} to {{ limit.max }}. {{ field.note }}
         </p>
-      }
-    </div>
-
-    <div class="field">
-      <label for="updates-per-batch">Updates per batch</label>
-      <input
-        id="updates-per-batch"
-        type="number"
-        inputmode="numeric"
-        step="1"
-        [formField]="settingsForm.updatesPerBatch"
-        [attr.aria-invalid]="settingsForm.updatesPerBatch().invalid()"
-        aria-describedby="updates-per-batch-hint updates-per-batch-error"
-      />
-      <p class="hint" id="updates-per-batch-hint">
-        Whole number from {{ limits.updatesPerBatch.min }} to {{ limits.updatesPerBatch.max }}. This
-        is the total for all instruments.
-      </p>
-      @if (settingsForm.updatesPerBatch().errors()[0]; as error) {
-        <p class="field-error" id="updates-per-batch-error" role="alert">
-          {{ error.message ?? 'Enter a number.' }}
+        <p class="field-error" [id]="field.id + '-error'" aria-live="polite">
+          @if (control.errors()[0]; as error) {
+            {{ error.message ?? 'Enter a number.' }}
+          }
         </p>
-      }
-    </div>
-
-    <div class="field">
-      <label for="batch-interval">Batch interval, ms</label>
-      <input
-        id="batch-interval"
-        type="number"
-        inputmode="numeric"
-        step="1"
-        [formField]="settingsForm.batchIntervalMs"
-        [attr.aria-invalid]="settingsForm.batchIntervalMs().invalid()"
-        aria-describedby="batch-interval-hint batch-interval-error"
-      />
-      <p class="hint" id="batch-interval-hint">
-        Whole number from {{ limits.batchIntervalMs.min }} to {{ limits.batchIntervalMs.max }}.
-      </p>
-      @if (settingsForm.batchIntervalMs().errors()[0]; as error) {
-        <p class="field-error" id="batch-interval-error" role="alert">
-          {{ error.message ?? 'Enter a number.' }}
-        </p>
-      }
-    </div>
+      </div>
+    }
 
     <div class="actions">
       <button type="submit" class="button primary" [disabled]="settingsForm().invalid()">
         Apply
       </button>
-      @if (appliedRun(); as run) {
+      @if (startedRun(); as run) {
         <p class="applied" role="status">
           Run #{{ run }} started. <a routerLink="/">Open the dashboard</a>
         </p>

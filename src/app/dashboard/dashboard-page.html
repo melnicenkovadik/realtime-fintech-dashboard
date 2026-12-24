@@ -1,9 +1,7 @@
 <section class="panel" aria-labelledby="producer-heading">
   <div class="panel-head">
     <h1 id="producer-heading">Data producer</h1>
-    <span class="badge" [attr.data-status]="producer.status()" data-testid="status">
-      {{ statusLabel() }}
-    </span>
+    <app-status-badge data-testid="status" />
     <button
       type="button"
       class="button"
