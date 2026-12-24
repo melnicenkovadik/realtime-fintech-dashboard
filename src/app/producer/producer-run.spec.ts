@@ -92,26 +92,32 @@ describe('ProducerRun', () => {
   it('publishes less often than it generates, without losing a trade', () => {
     const run = createRun({ batchIntervalMs: 50 });
     run.start();
-    vi.advanceTimersByTime(1_000); // 20 batches in one second
+    vi.advanceTimersByTime(1_050); // 21 batches
 
-    expect(generator.requestedSizes.length).toBe(20);
-    expect(snapshots.length).toBeLessThanOrEqual(1_000 / SNAPSHOT_INTERVAL_MS);
-    expect(snapshots.length).toBeLessThan(20);
+    expect(generator.requestedSizes.length).toBe(21);
+    expect(snapshots.length).toBe(10); // every second batch
+    expect(lastSnapshot().updateCount).toBe(200);
 
     run.pause();
-    expect(lastSnapshot().updateCount).toBe(200);
-    expect(lastSnapshot().rows[0].volume).toBe(400);
+    expect(lastSnapshot().updateCount).toBe(210);
+    expect(lastSnapshot().rows[0].volume).toBe(420);
     expect(lastSnapshot().rows[0].vwapCents).toBe(10_000);
+  });
+
+  it('publishes every batch when batches are slower than the snapshot interval', () => {
+    createRun({ batchIntervalMs: SNAPSHOT_INTERVAL_MS }).start();
+    vi.advanceTimersByTime(SNAPSHOT_INTERVAL_MS * 5);
+    expect(snapshots.length).toBe(5);
   });
 
   it('publishes the final totals when it is paused between two snapshots', () => {
     const run = createRun({ batchIntervalMs: 50 });
     run.start();
-    vi.advanceTimersByTime(100); // batch 1 is published, batch 2 is not yet
-    expect(lastSnapshot().updateCount).toBe(10);
+    vi.advanceTimersByTime(150); // batch 2 is published, batch 3 is not yet
+    expect(lastSnapshot().updateCount).toBe(20);
 
     run.pause();
-    expect(lastSnapshot().updateCount).toBe(20);
+    expect(lastSnapshot().updateCount).toBe(30);
   });
 
   it('does not publish again on pause when nothing new was generated', () => {

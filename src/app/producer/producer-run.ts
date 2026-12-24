@@ -11,16 +11,16 @@ export interface RunSnapshot {
   updateCount: number;
 }
 
-// The screen gets a snapshot at most this often, however fast the batches come.
+// The screen gets a snapshot about this often, however fast the batches come.
 export const SNAPSHOT_INTERVAL_MS = 100;
 
 // One run of the producer: a timer that asks the generator for a batch every interval,
-// adds it to the totals and sometimes publishes a snapshot. Runs inside the worker.
+// adds it to the totals and publishes a snapshot every few batches. Runs inside the worker.
 export class ProducerRun {
   private readonly aggregator: MetricsAggregator;
+  private readonly batchesPerSnapshot: number;
+  private batchesSinceSnapshot = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private lastSnapshotAt = Number.NEGATIVE_INFINITY;
-  private hasUnpublishedData = false;
 
   constructor(
     private readonly generator: MarketGenerator,
@@ -28,6 +28,8 @@ export class ProducerRun {
     private readonly publish: (snapshot: RunSnapshot) => void,
   ) {
     this.aggregator = new MetricsAggregator(settings.instrumentCount);
+    // For example every 2nd batch at 50 ms, every batch at 100 ms and slower.
+    this.batchesPerSnapshot = Math.ceil(SNAPSHOT_INTERVAL_MS / settings.batchIntervalMs);
   }
 
   // Starts or resumes generation. The next batch comes one full interval later,
@@ -42,18 +44,17 @@ export class ProducerRun {
     clearInterval(this.timer);
     this.timer = null;
     // The last batches may be newer than the last snapshot. Show the final totals.
-    if (this.hasUnpublishedData) this.publishSnapshot();
+    if (this.batchesSinceSnapshot > 0) this.publishSnapshot();
   }
 
   private produceBatch(): void {
     this.aggregator.addBatch(this.generator.nextBatch(this.settings.updatesPerBatch));
-    this.hasUnpublishedData = true;
-    if (performance.now() - this.lastSnapshotAt >= SNAPSHOT_INTERVAL_MS) this.publishSnapshot();
+    this.batchesSinceSnapshot++;
+    if (this.batchesSinceSnapshot >= this.batchesPerSnapshot) this.publishSnapshot();
   }
 
   private publishSnapshot(): void {
-    this.lastSnapshotAt = performance.now();
-    this.hasUnpublishedData = false;
+    this.batchesSinceSnapshot = 0;
     this.publish({ rows: this.aggregator.snapshot(), updateCount: this.aggregator.updateCount });
   }
 }
