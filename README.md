@@ -24,7 +24,6 @@ npm start        # builds the Wasm file, then serves http://localhost:4200
 npm test                  # builds the Wasm file, then runs all unit tests once
 npm run build             # production build into dist/market-dashboard/browser
 npm run build:wasm        # only wasm/assembly/generator.ts -> wasm/build/generator.wasm
-npm run typecheck:worker  # type check of the worker code
 ```
 
 The compiled `.wasm` file is not in the repository. `npm start`, `npm test` and `npm run build`
@@ -54,7 +53,7 @@ flowchart LR
    writes the batch into a fixed buffer in its memory: seven integers per update.
 4. The worker reads that buffer and adds **every** update to the totals of its instrument
    (`MetricsAggregator`). No history is kept.
-5. At most every 100 ms the worker sends a snapshot of ready metrics to the page. The page puts it
+5. About every 100 ms the worker sends a snapshot of ready metrics to the page. The page puts it
    into a signal and the table shows it.
 
 Where things are:
@@ -63,6 +62,7 @@ Where things are:
 wasm/assembly/generator.ts     the Wasm library (AssemblyScript)
 src/app/producer/
   settings.ts                  settings type, defaults, ranges, validation
+  instrument-symbols.ts        the 50 display names (ALFA, BETA, ...)
   metrics.ts                   the five formulas and the totals per instrument
   producer-run.ts              one run: timer, pause and resume, snapshot rate
   wasm-generator.ts            creates a Wasm instance and reads batches from its memory
@@ -71,6 +71,7 @@ src/app/producer/
   messages.ts                  message types between the page and the worker
 src/app/dashboard/             table page and number formatting
 src/app/settings/              form page
+src/app/testing/fake-worker.ts stand-in for the Web Worker in tests
 ```
 
 ## Decisions and trade-offs
@@ -83,19 +84,20 @@ src/app/settings/              form page
   `crypto.getRandomValues`. That makes the tests repeatable (fixed seed) and every real run
   different.
 - **Prices.** A price moves by a random step of up to 0.1 % with a weak pull back to its start
-  price. Without the pull a fast run drifts to the price floor in minutes. The bid is 1 to 3 cents
+  price. Without the pull one instrument at the maximum rate drifts to the price floor in some
+  minutes. The bid is 1 to 3 cents
   under the mid price and the ask 1 to 3 cents over it, so the bid is always below the ask. The
   last traded price is the bid or the ask, so it can jump by the spread between two updates.
 - **Metrics are calculated in the worker, in TypeScript.** The page thread only draws. The
   formulas are plain functions in one file, easy to test and to change.
 - **The screen refreshes less often than the data arrives.** Totals are updated for every update
-  in the worker. Snapshots go to the page at most every 100 ms (`SNAPSHOT_INTERVAL_MS`). At the
-  maximum settings the generator makes 20,000 updates per second and the page still gets 10 small
-  messages per second. When the run is paused the worker sends one last snapshot, so the paused
+  in the worker. A snapshot goes to the page every few batches, about every 100 ms
+  (`SNAPSHOT_INTERVAL_MS`). At the maximum settings the generator makes 20,000 updates per second
+  and the page gets at most 10 small messages per second. When the run is paused the worker sends one last snapshot, so the paused
   numbers are the final ones.
 - **One worker per run.** Apply terminates the old worker and creates a new one. Nothing from the
-  old run can stay alive: no timer, no totals, no generator state. The cost is one small Wasm
-  download from the browser cache per Apply. A message from the old worker that is already on its
+  old run can stay alive: no timer, no totals, no generator state. The cost is one request for
+  the 1.5 KB Wasm file per Apply. A message from the old worker that is already on its
   way is ignored, because every handler checks that its worker is still the current one.
 - **Pause and resume** stop and start the timer in the same worker. After Resume the next batch
   comes one full interval later, so nothing is generated for the paused time.
@@ -126,7 +128,7 @@ src/app/settings/              form page
 | Prices as currency, imbalance from -1 to +1 | `dashboard/format.ts` |
 | Pause/Resume and producer status | `dashboard/dashboard-page.html`, `ProducerService.pause` and `resume`, `ProducerRun.pause` and `start` |
 | No data for the paused time, totals kept | `producer/producer-run.ts`, tests "generates nothing while paused..." and "keeps the totals..." |
-| Worked example ($102, 40, $101.50, $0.04, 0.20) | tests "matches the worked example from the task" (metrics and dashboard page) |
+| Worked example ($102, 40, $101.50, $0.04, 0.20) | test "matches the worked example from the task" in `metrics.spec.ts`, shown on the page in `dashboard-page.spec.ts` |
 | Validated form, three settings, defaults, ranges, integers | `producer/settings.ts`, `settings/settings-page.ts` |
 | Editing does not affect the producer | the form edits a copy (`draft`), test "does not touch the producer while the form is edited" |
 | Apply starts a new run and clears values, also from pause | `ProducerService.apply` |
@@ -140,8 +142,8 @@ src/app/settings/              form page
 | Wasm is loaded and executed in a Web Worker | `producer/producer.worker.ts`, `producer/wasm-generator.ts` |
 | Integer cents, rounding only for display | generator and totals use integers, `dashboard/format.ts` rounds |
 | No event history | `MetricsAggregator` keeps only totals and latest values |
-| Usable at high rates | snapshot rate limit in `producer/producer-run.ts`, checked by hand with 50 / 1000 / 50 ms |
-| Initialization errors are shown | `loadGeneratorModule` in the worker, `ProducerService.fail`, error block on the dashboard with "Try again" |
+| Usable at high rates | snapshot every few batches in `producer/producer-run.ts`, checked by hand with 50 / 1000 / 50 ms |
+| Initialization errors are shown | `loadGeneratorModule` in the worker, `ProducerService.fail`, error block with "Try again" on every page (`app.html`) |
 | Resources are cleaned up | `ProducerService.stopWorker` on Apply, on error and on destroy |
 | Unit tests for all four groups | `src/app/**/*.spec.ts`, see below |
 | Repository, README, history | this repository |
@@ -149,18 +151,20 @@ src/app/settings/              form page
 
 ## Tests
 
-`npm test` runs 96 tests with Vitest. No test waits for real time: timers are fake.
+`npm test` runs 106 tests with Vitest. No test waits for real time: timers are fake.
 
 - `producer/metrics.spec.ts`: formulas, the worked example, zero denominators, separate
   instruments, every trade counted once, totals above the 32-bit range.
 - `producer/settings.spec.ts`: ranges, whole numbers, empty and wrong input.
 - `producer/producer-run.spec.ts`: batch size and interval, pause and resume, no catch-up after
   resume, snapshot rate limit without losing trades.
+- `producer/producer.worker.spec.ts`: the worker file itself with the real Wasm module: ready,
+  snapshots, pause and resume, download and compile errors.
 - `producer/producer.service.spec.ts`: start with defaults, reset on Apply, results of an old run
   are rejected, pause and resume, errors, cleanup.
 - `producer/wasm-generator.spec.ts`: runs the **compiled Wasm module**: batch sizes, valid values
   for 1 to 50 instruments, small price steps, same seed gives the same data, 5 million updates stay
-  near the start price.
+  near the start price, limits equal to the TypeScript side.
 - `settings/settings-page.spec.ts`, `dashboard/dashboard-page.spec.ts`, `app.spec.ts`: the form
   does nothing until Apply, error messages, `n/a` values, Pause button, navigation keeps one
   producer.
@@ -168,7 +172,7 @@ src/app/settings/              form page
 ## Deployment
 
 GitHub Pages with GitHub Actions (`.github/workflows/deploy.yml`). Every push to `main` installs
-the packages, checks types, runs the tests, builds the Wasm file and the app, and publishes the
+the packages, runs the tests, builds the Wasm file and the app, and publishes the
 result. A failing test stops the deployment.
 
 ## Limits

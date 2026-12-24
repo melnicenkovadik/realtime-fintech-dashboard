@@ -43,14 +43,5 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
-# Local notes, not part of the submission
-/BRIEF.md
-/TASK.md
-/PLAN.md
-/QUESTIONS.md
-/RESEARCH.md
-/WALKTHROUGH.md
-
 # Compiled Wasm (built from wasm/assembly by `npm run build:wasm`)
 /wasm/build
-/.tmp-run
