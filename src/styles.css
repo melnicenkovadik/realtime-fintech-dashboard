@@ -1,1 +1,119 @@
-/* You can add global styles to this file, and also import other style files */
+/* Shared look: colours, panels, buttons, status badge. Page specific rules live next to the page. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f7, #0e1116);
+  --surface: light-dark(#ffffff, #171b22);
+  --border: light-dark(#d9dde3, #2a303a);
+  --text: light-dark(#14181f, #e6e9ee);
+  --muted: light-dark(#5b6472, #9aa4b2);
+  --accent: light-dark(#1a56db, #6ea8ff);
+  --positive: light-dark(#0f7b3e, #4ade80);
+  --negative: light-dark(#c02626, #f87171);
+  --warning: light-dark(#92600a, #fbbf24);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: light-dark(#ffffff, #0e1116);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.badge::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge[data-status='running'] {
+  color: var(--positive);
+}
+
+.badge[data-status='paused'] {
+  color: var(--warning);
+}
+
+.badge[data-status='error'] {
+  color: var(--negative);
+}

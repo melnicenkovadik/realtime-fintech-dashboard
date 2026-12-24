@@ -1,12 +1,15 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ProducerService, STATUS_LABELS } from './producer/producer.service';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.css',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './app.html',
+  styleUrl: './app.css',
 })
 export class App {
-  protected readonly title = signal('market-dashboard');
+  // Injected here so the producer starts with the app, whatever page opens first.
+  protected readonly producer = inject(ProducerService);
+  protected readonly statusLabel = computed(() => STATUS_LABELS[this.producer.status()]);
 }

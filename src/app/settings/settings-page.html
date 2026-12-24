@@ -1,0 +1,83 @@
+<section class="panel" aria-labelledby="settings-heading">
+  <h1 id="settings-heading">Producer settings</h1>
+  <p class="note">
+    Changes do nothing until you press Apply. Apply starts a new run with these settings and clears
+    all values and totals of the previous run.
+  </p>
+
+  <form (submit)="apply($event)" novalidate>
+    <div class="field">
+      <label for="instrument-count">Instrument count</label>
+      <input
+        id="instrument-count"
+        type="number"
+        inputmode="numeric"
+        step="1"
+        [formField]="settingsForm.instrumentCount"
+        [attr.aria-invalid]="settingsForm.instrumentCount().invalid()"
+        aria-describedby="instrument-count-hint"
+      />
+      <p class="hint" id="instrument-count-hint">
+        Whole number from {{ limits.instrumentCount.min }} to {{ limits.instrumentCount.max }}.
+      </p>
+      @for (error of settingsForm.instrumentCount().errors(); track error.kind) {
+        <p class="field-error" role="alert">{{ error.message }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="updates-per-batch">Updates per batch</label>
+      <input
+        id="updates-per-batch"
+        type="number"
+        inputmode="numeric"
+        step="1"
+        [formField]="settingsForm.updatesPerBatch"
+        [attr.aria-invalid]="settingsForm.updatesPerBatch().invalid()"
+        aria-describedby="updates-per-batch-hint"
+      />
+      <p class="hint" id="updates-per-batch-hint">
+        Whole number from {{ limits.updatesPerBatch.min }} to {{ limits.updatesPerBatch.max }}. This
+        is the total for all instruments.
+      </p>
+      @for (error of settingsForm.updatesPerBatch().errors(); track error.kind) {
+        <p class="field-error" role="alert">{{ error.message }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="batch-interval">Batch interval, ms</label>
+      <input
+        id="batch-interval"
+        type="number"
+        inputmode="numeric"
+        step="1"
+        [formField]="settingsForm.batchIntervalMs"
+        [attr.aria-invalid]="settingsForm.batchIntervalMs().invalid()"
+        aria-describedby="batch-interval-hint"
+      />
+      <p class="hint" id="batch-interval-hint">
+        Whole number from {{ limits.batchIntervalMs.min }} to {{ limits.batchIntervalMs.max }}.
+      </p>
+      @for (error of settingsForm.batchIntervalMs().errors(); track error.kind) {
+        <p class="field-error" role="alert">{{ error.message }}</p>
+      }
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="button primary" [disabled]="settingsForm().invalid()">
+        Apply
+      </button>
+      @if (appliedRun(); as run) {
+        <p class="applied" role="status">
+          Run #{{ run }} started. <a routerLink="/">Open the dashboard</a>
+        </p>
+      }
+    </div>
+  </form>
+
+  <p class="note" data-testid="active-settings">
+    Active now: {{ activeSettings().instrumentCount }} instruments,
+    {{ activeSettings().updatesPerBatch }} updates every {{ activeSettings().batchIntervalMs }} ms.
+  </p>
+</section>

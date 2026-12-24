@@ -1,0 +1,88 @@
+<section class="panel" aria-labelledby="producer-heading">
+  <div class="panel-head">
+    <h1 id="producer-heading">Data producer</h1>
+    <span class="badge" [attr.data-status]="producer.status()" data-testid="status">
+      {{ statusLabel() }}
+    </span>
+    <button
+      type="button"
+      class="button"
+      [disabled]="!canToggle()"
+      (click)="togglePause()"
+      data-testid="pause-toggle"
+    >
+      {{ isPaused() ? 'Resume' : 'Pause' }}
+    </button>
+  </div>
+
+  <dl class="facts">
+    <div>
+      <dt>Run</dt>
+      <dd>#{{ producer.runNumber() }}</dd>
+    </div>
+    <div>
+      <dt>Instruments</dt>
+      <dd>{{ producer.settings().instrumentCount }}</dd>
+    </div>
+    <div>
+      <dt>Batch</dt>
+      <dd>
+        {{ formatQuantity(producer.settings().updatesPerBatch) }} updates every
+        {{ formatQuantity(producer.settings().batchIntervalMs) }} ms
+      </dd>
+    </div>
+    <div>
+      <dt>Nominal rate</dt>
+      <dd>{{ formatQuantity(nominalRate()) }} updates/s</dd>
+    </div>
+    <div>
+      <dt>Updates generated</dt>
+      <dd data-testid="update-count">{{ formatQuantity(producer.updateCount()) }}</dd>
+    </div>
+  </dl>
+
+  @if (producer.errorMessage(); as message) {
+    <div class="error" role="alert">
+      <p><strong>The producer could not start.</strong> {{ message }}</p>
+      <button type="button" class="button" (click)="retry()">Try again</button>
+    </div>
+  }
+</section>
+
+<section class="panel" aria-labelledby="market-heading">
+  <h2 id="market-heading">Live market</h2>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Instrument</th>
+          <th scope="col">Last price</th>
+          <th scope="col">Bid-ask spread</th>
+          <th scope="col">Volume</th>
+          <th scope="col">VWAP</th>
+          <th scope="col">Imbalance</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of producer.rows(); track row.symbol) {
+          <tr>
+            <th scope="row">{{ row.symbol }}</th>
+            <td>{{ formatPrice(row.lastPriceCents) }}</td>
+            <td>{{ formatPrice(row.spreadCents) }}</td>
+            <td>{{ formatQuantity(row.volume) }}</td>
+            <td>{{ formatPrice(row.vwapCents) }}</td>
+            <td
+              [class.positive]="row.imbalance !== null && row.imbalance > 0"
+              [class.negative]="row.imbalance !== null && row.imbalance < 0"
+            >
+              {{ formatImbalance(row.imbalance) }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="note">
+    Volume and VWAP are totals since the run started. "n/a" means the value is not available yet.
+  </p>
+</section>
