@@ -1,0 +1,96 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { ProducerService } from '../producer/producer.service';
+import { DEFAULT_SETTINGS } from '../producer/settings';
+import { FakeWorker, provideFakeWorkers } from '../testing/fake-worker';
+import { SettingsPage } from './settings-page';
+
+describe('SettingsPage', () => {
+  let workers: FakeWorker[];
+  let fixture: ComponentFixture<SettingsPage>;
+  let page: HTMLElement;
+  let producer: ProducerService;
+
+  const input = (id: string): HTMLInputElement => page.querySelector<HTMLInputElement>(`#${id}`)!;
+  const applyButton = (): HTMLButtonElement =>
+    page.querySelector<HTMLButtonElement>('button[type=submit]')!;
+
+  async function type(id: string, value: string): Promise<void> {
+    input(id).value = value;
+    input(id).dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function submit(): Promise<void> {
+    page.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    workers = [];
+    TestBed.configureTestingModule({ providers: [provideFakeWorkers(workers), provideRouter([])] });
+    producer = TestBed.inject(ProducerService);
+    fixture = TestBed.createComponent(SettingsPage);
+    page = fixture.nativeElement;
+    await fixture.whenStable();
+  });
+
+  it('starts with the active settings', () => {
+    expect(input('instrument-count').value).toBe('5');
+    expect(input('updates-per-batch').value).toBe('100');
+    expect(input('batch-interval').value).toBe('500');
+    expect(applyButton().disabled).toBe(false);
+  });
+
+  it('does not touch the producer while the form is edited', async () => {
+    await type('instrument-count', '20');
+    await type('updates-per-batch', '1000');
+    await type('batch-interval', '50');
+
+    expect(workers.length).toBe(1);
+    expect(workers[0].commands.length).toBe(1);
+    expect(producer.settings()).toEqual(DEFAULT_SETTINGS);
+    expect(producer.runNumber()).toBe(1);
+  });
+
+  it('starts a new run with the edited values on Apply', async () => {
+    await type('instrument-count', '20');
+    await type('batch-interval', '50');
+    await submit();
+
+    const expected = { instrumentCount: 20, updatesPerBatch: 100, batchIntervalMs: 50 };
+    expect(producer.settings()).toEqual(expected);
+    expect(workers.length).toBe(2);
+    expect(workers[0].terminated).toBe(true);
+    expect(workers[1].commands).toEqual([{ type: 'start', settings: expected }]);
+    expect(page.textContent).toContain('Run #2 started.');
+  });
+
+  it.each([
+    ['instrument-count', '0', 'Use a value from 1 to 50.'],
+    ['instrument-count', '51', 'Use a value from 1 to 50.'],
+    ['updates-per-batch', '1001', 'Use a value from 1 to 1000.'],
+    ['batch-interval', '49', 'Use a value from 50 to 2000.'],
+    ['batch-interval', '2001', 'Use a value from 50 to 2000.'],
+    ['updates-per-batch', '10.5', 'Use a whole number.'],
+    ['instrument-count', '', 'Enter a number.'],
+  ])('shows an error and blocks Apply for %s = "%s"', async (id, value, message) => {
+    await type(id, value);
+
+    expect(page.querySelector('.field-error')?.textContent).toContain(message);
+    expect(applyButton().disabled).toBe(true);
+
+    await submit();
+    expect(workers.length).toBe(1);
+    expect(producer.settings()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('allows Apply again after the value is fixed', async () => {
+    await type('instrument-count', '99');
+    expect(applyButton().disabled).toBe(true);
+
+    await type('instrument-count', '50');
+    expect(page.querySelector('.field-error')).toBeNull();
+    expect(applyButton().disabled).toBe(false);
+  });
+});
