@@ -169,7 +169,7 @@ src/app/settings/              form page
 
 GitHub Pages with GitHub Actions (`.github/workflows/deploy.yml`). Every push to `main` installs
 the packages, checks types, runs the tests, builds the Wasm file and the app, and publishes the
-result. A failing test stops the deployment. A push is live in about a minute.
+result. A failing test stops the deployment.
 
 ## Limits
 
