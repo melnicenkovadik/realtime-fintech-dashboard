@@ -40,13 +40,6 @@
       <dd data-testid="update-count">{{ formatQuantity(producer.updateCount()) }}</dd>
     </div>
   </dl>
-
-  @if (producer.errorMessage(); as message) {
-    <div class="error" role="alert">
-      <p><strong>The data producer is not running.</strong> {{ message }}</p>
-      <button type="button" class="button" (click)="retry()">Try again</button>
-    </div>
-  }
 </section>
 
 <section class="panel" aria-labelledby="market-heading">

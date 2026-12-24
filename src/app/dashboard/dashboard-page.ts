@@ -27,8 +27,4 @@ export class DashboardPage {
     if (this.isPaused()) this.producer.resume();
     else this.producer.pause();
   }
-
-  protected retry(): void {
-    this.producer.apply(this.producer.settings());
-  }
 }

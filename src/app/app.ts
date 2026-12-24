@@ -12,4 +12,8 @@ export class App {
   // Injected here so the producer starts with the app, whatever page opens first.
   protected readonly producer = inject(ProducerService);
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.producer.status()]);
+
+  protected retry(): void {
+    this.producer.apply(this.producer.settings());
+  }
 }

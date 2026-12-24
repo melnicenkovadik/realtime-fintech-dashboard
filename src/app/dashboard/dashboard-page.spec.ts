@@ -72,22 +72,10 @@ describe('DashboardPage', () => {
     ]);
   });
 
-  it('shows the error and starts a new run on "Try again"', async () => {
-    workers[0].emit({
-      type: 'error',
-      message: 'Could not download the Wasm generator (HTTP 404).',
-    });
+  it('shows the error status and disables Pause when the producer failed', async () => {
+    workers[0].emit({ type: 'error', message: 'failed' });
     await fixture.whenStable();
-
-    const alert = page.querySelector('[role=alert]')!;
-    expect(alert.textContent).toContain('Could not download the Wasm generator (HTTP 404).');
     expect(status()).toBe('Error');
     expect(toggle().disabled).toBe(true);
-
-    alert.querySelector('button')!.click();
-    await fixture.whenStable();
-    expect(workers.length).toBe(2);
-    expect(page.querySelector('[role=alert]')).toBeNull();
-    expect(status()).toBe('Starting');
   });
 });

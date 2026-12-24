@@ -93,4 +93,32 @@ describe('SettingsPage', () => {
     expect(page.querySelector('.field-error')).toBeNull();
     expect(applyButton().disabled).toBe(false);
   });
+
+  it('does not say that a run started when that run failed', async () => {
+    await submit();
+    expect(page.textContent).toContain('Run #2 started.');
+
+    workers[1].emit({
+      type: 'error',
+      message: 'Could not download the Wasm generator (HTTP 404).',
+    });
+    await fixture.whenStable();
+    expect(page.textContent).not.toContain('started.');
+  });
+
+  it('explains input that the browser cannot read as a number, such as "1e"', async () => {
+    // jsdom does not report bad number input by itself, so the test sets the flag a browser sets.
+    Object.defineProperty(input('instrument-count'), 'validity', { value: { badInput: true } });
+    await type('instrument-count', '');
+
+    expect(page.querySelector('.field-error')?.textContent?.trim()).toBe('Enter a number.');
+    expect(applyButton().disabled).toBe(true);
+  });
+
+  it('links each error to its field for screen readers', async () => {
+    await type('batch-interval', '5');
+    const error = page.querySelector('.field-error')!;
+    expect(input('batch-interval').getAttribute('aria-describedby')).toContain(error.id);
+    expect(input('batch-interval').getAttribute('aria-invalid')).toBe('true');
+  });
 });

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -48,5 +48,27 @@ describe('navigation', () => {
   it('opens the dashboard for an unknown address', async () => {
     const harness = await RouterTestingHarness.create('/nothing-here');
     expect(harness.routeNativeElement?.querySelector('table')).not.toBeNull();
+  });
+
+  it('shows a producer error on every page and starts a new run on "Try again"', async () => {
+    const fixture = TestBed.createComponent(App);
+    const shell: HTMLElement = fixture.nativeElement;
+    await TestBed.inject(Router).navigateByUrl('/settings');
+    workers[0].emit({
+      type: 'error',
+      message: 'Could not download the Wasm generator (HTTP 404).',
+    });
+    await fixture.whenStable();
+
+    const alert = shell.querySelector('.error')!;
+    expect(shell.querySelector('app-settings-page')).not.toBeNull();
+    expect(alert.textContent).toContain('Could not download the Wasm generator (HTTP 404).');
+    expect(shell.querySelector('.app-header .badge')!.textContent).toContain('Error');
+
+    alert.querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(workers.length).toBe(2);
+    expect(shell.querySelector('.error')).toBeNull();
+    expect(shell.querySelector('.app-header .badge')!.textContent).toContain('Starting');
   });
 });

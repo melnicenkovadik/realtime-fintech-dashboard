@@ -15,13 +15,15 @@
         step="1"
         [formField]="settingsForm.instrumentCount"
         [attr.aria-invalid]="settingsForm.instrumentCount().invalid()"
-        aria-describedby="instrument-count-hint"
+        aria-describedby="instrument-count-hint instrument-count-error"
       />
       <p class="hint" id="instrument-count-hint">
         Whole number from {{ limits.instrumentCount.min }} to {{ limits.instrumentCount.max }}.
       </p>
-      @for (error of settingsForm.instrumentCount().errors(); track error.kind) {
-        <p class="field-error" role="alert">{{ error.message }}</p>
+      @if (settingsForm.instrumentCount().errors()[0]; as error) {
+        <p class="field-error" id="instrument-count-error" role="alert">
+          {{ error.message ?? 'Enter a number.' }}
+        </p>
       }
     </div>
 
@@ -34,14 +36,16 @@
         step="1"
         [formField]="settingsForm.updatesPerBatch"
         [attr.aria-invalid]="settingsForm.updatesPerBatch().invalid()"
-        aria-describedby="updates-per-batch-hint"
+        aria-describedby="updates-per-batch-hint updates-per-batch-error"
       />
       <p class="hint" id="updates-per-batch-hint">
         Whole number from {{ limits.updatesPerBatch.min }} to {{ limits.updatesPerBatch.max }}. This
         is the total for all instruments.
       </p>
-      @for (error of settingsForm.updatesPerBatch().errors(); track error.kind) {
-        <p class="field-error" role="alert">{{ error.message }}</p>
+      @if (settingsForm.updatesPerBatch().errors()[0]; as error) {
+        <p class="field-error" id="updates-per-batch-error" role="alert">
+          {{ error.message ?? 'Enter a number.' }}
+        </p>
       }
     </div>
 
@@ -54,13 +58,15 @@
         step="1"
         [formField]="settingsForm.batchIntervalMs"
         [attr.aria-invalid]="settingsForm.batchIntervalMs().invalid()"
-        aria-describedby="batch-interval-hint"
+        aria-describedby="batch-interval-hint batch-interval-error"
       />
       <p class="hint" id="batch-interval-hint">
         Whole number from {{ limits.batchIntervalMs.min }} to {{ limits.batchIntervalMs.max }}.
       </p>
-      @for (error of settingsForm.batchIntervalMs().errors(); track error.kind) {
-        <p class="field-error" role="alert">{{ error.message }}</p>
+      @if (settingsForm.batchIntervalMs().errors()[0]; as error) {
+        <p class="field-error" id="batch-interval-error" role="alert">
+          {{ error.message ?? 'Enter a number.' }}
+        </p>
       }
     </div>
 

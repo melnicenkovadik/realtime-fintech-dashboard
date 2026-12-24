@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormField, form, validate } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { ProducerService } from '../producer/producer.service';
@@ -40,13 +40,17 @@ export class SettingsPage {
     validate(path.batchIntervalMs, checkAgainst(SETTING_LIMITS.batchIntervalMs));
   });
 
-  protected readonly appliedRun = signal<number | null>(null);
+  // Number of the run started from this page, hidden again if that run fails.
+  private readonly appliedRunNumber = signal<number | null>(null);
+  protected readonly appliedRun = computed(() =>
+    this.producer.status() === 'error' ? null : this.appliedRunNumber(),
+  );
 
   protected apply(event: Event): void {
     event.preventDefault();
     const draft = this.draft();
     if (!isValidSettings(draft)) return;
     this.producer.apply(draft);
-    this.appliedRun.set(this.producer.runNumber());
+    this.appliedRunNumber.set(this.producer.runNumber());
   }
 }
