@@ -1,16 +1,33 @@
-import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { WorkerCommand, WorkerEvent } from './messages';
 import { InstrumentMetrics, emptyMetrics } from './metrics';
 import { DEFAULT_SETTINGS, ProducerSettings, isValidSettings } from './settings';
 
 export type ProducerStatus = 'starting' | 'running' | 'paused' | 'error';
 
-export const STATUS_LABELS: Record<ProducerStatus, string> = {
-  starting: 'Starting',
-  running: 'Running',
-  paused: 'Paused',
-  error: 'Error',
-};
+// The browser gives no reason when the worker file itself cannot load. The usual cause is a new
+// version on the server while this tab still has the old one.
+const WORKER_LOST_MESSAGE = 'The producer worker could not load. Reload the page.';
+
+interface RunState {
+  runNumber: number;
+  settings: ProducerSettings;
+  status: ProducerStatus;
+  errorMessage: string | null;
+  rows: InstrumentMetrics[];
+  updateCount: number;
+}
+
+function newRun(runNumber: number, settings: ProducerSettings): RunState {
+  return {
+    runNumber,
+    settings: { ...settings },
+    status: 'starting',
+    errorMessage: null,
+    rows: emptyMetrics(settings.instrumentCount),
+    updateCount: 0,
+  };
+}
 
 // The part of the Worker API that the service uses. Tests replace it with a fake.
 export interface ProducerWorker {
@@ -33,23 +50,19 @@ export class ProducerService {
   private readonly createWorker = inject(WORKER_FACTORY);
   private worker: ProducerWorker | null = null;
 
-  private readonly _settings = signal<ProducerSettings>(DEFAULT_SETTINGS);
-  private readonly _status = signal<ProducerStatus>('starting');
-  private readonly _errorMessage = signal<string | null>(null);
-  private readonly _rows = signal<InstrumentMetrics[]>([]);
-  private readonly _updateCount = signal(0);
-  private readonly _runNumber = signal(0);
+  // WHY: one signal for the whole run, so the page never sees half of an old run and half of a new one.
+  private readonly state = signal<RunState>(newRun(1, DEFAULT_SETTINGS));
 
-  readonly settings = this._settings.asReadonly();
-  readonly status = this._status.asReadonly();
-  readonly errorMessage = this._errorMessage.asReadonly();
-  readonly rows = this._rows.asReadonly();
-  readonly updateCount = this._updateCount.asReadonly();
-  readonly runNumber = this._runNumber.asReadonly();
+  readonly runNumber = computed(() => this.state().runNumber);
+  readonly settings = computed(() => this.state().settings);
+  readonly status = computed(() => this.state().status);
+  readonly errorMessage = computed(() => this.state().errorMessage);
+  readonly rows = computed(() => this.state().rows);
+  readonly updateCount = computed(() => this.state().updateCount);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stopWorker());
-    this.apply(DEFAULT_SETTINGS);
+    this.startWorker();
   }
 
   // Starts a new run. The old worker is terminated and all values and totals are cleared.
@@ -57,13 +70,28 @@ export class ProducerService {
     if (!isValidSettings(settings)) throw new Error('Producer settings are out of range.');
 
     this.stopWorker();
-    this._settings.set({ ...settings });
-    this._rows.set(emptyMetrics(settings.instrumentCount));
-    this._updateCount.set(0);
-    this._errorMessage.set(null);
-    this._status.set('starting');
-    this._runNumber.update((n) => n + 1);
+    this.state.set(newRun(this.runNumber() + 1, settings));
+    this.startWorker();
+  }
 
+  // Starts the current run again from zero, for example after an error.
+  restart(): void {
+    this.apply(this.settings());
+  }
+
+  pause(): void {
+    if (this.status() !== 'running') return;
+    this.update({ status: 'paused' });
+    this.send({ type: 'pause' });
+  }
+
+  resume(): void {
+    if (this.status() !== 'paused') return;
+    this.update({ status: 'running' });
+    this.send({ type: 'resume' });
+  }
+
+  private startWorker(): void {
     let worker: ProducerWorker;
     try {
       worker = this.createWorker();
@@ -78,32 +106,18 @@ export class ProducerService {
       if (this.worker === worker) this.handle(event.data);
     };
     worker.onerror = (event) => {
-      if (this.worker === worker)
-        this.fail(event.message || 'The producer worker could not start or stopped.');
+      if (this.worker === worker) this.fail(event.message || WORKER_LOST_MESSAGE);
     };
-    this.send({ type: 'start', settings });
-  }
-
-  pause(): void {
-    if (this._status() !== 'running') return;
-    this._status.set('paused');
-    this.send({ type: 'pause' });
-  }
-
-  resume(): void {
-    if (this._status() !== 'paused') return;
-    this._status.set('running');
-    this.send({ type: 'resume' });
+    this.send({ type: 'start', settings: this.settings() });
   }
 
   private handle(event: WorkerEvent): void {
     switch (event.type) {
       case 'ready':
-        this._status.set('running');
+        this.update({ status: 'running' });
         break;
       case 'snapshot':
-        this._rows.set(event.rows);
-        this._updateCount.set(event.updateCount);
+        this.update({ rows: event.rows, updateCount: event.updateCount });
         break;
       case 'error':
         this.fail(event.message);
@@ -113,8 +127,11 @@ export class ProducerService {
 
   private fail(message: string): void {
     this.stopWorker();
-    this._status.set('error');
-    this._errorMessage.set(message);
+    this.update({ status: 'error', errorMessage: message });
+  }
+
+  private update(change: Partial<RunState>): void {
+    this.state.update((state) => ({ ...state, ...change }));
   }
 
   private send(command: WorkerCommand): void {

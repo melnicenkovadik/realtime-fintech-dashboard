@@ -39,13 +39,10 @@ function randomBelow(limit: i32): i32 {
   return <i32>(nextRandom() % <u32>limit);
 }
 
-function clamp(value: i32, low: i32, high: i32): i32 {
-  return max(low, min(high, value));
-}
-
 // Starts a new run: resets the random generator and gives every instrument a start price.
 export function init(count: i32, seed: u32): void {
-  instrumentCount = clamp(count, 1, MAX_INSTRUMENTS);
+  assert(count >= 1 && count <= MAX_INSTRUMENTS);
+  instrumentCount = count;
   // xorshift32 never leaves state 0, so a zero seed is replaced.
   randomState = seed != 0 ? seed : 0x9e3779b9;
   for (let i = 0; i < instrumentCount; i++) {
@@ -54,12 +51,12 @@ export function init(count: i32, seed: u32): void {
   }
 }
 
-// Writes `count` updates into the batch buffer and returns how many were written.
-export function generate(count: i32): i32 {
-  if (instrumentCount == 0) return 0; // init was not called
-  const size = clamp(count, 0, MAX_BATCH_SIZE);
+// Writes `count` updates into the batch buffer. A wrong call stops the module with an error.
+export function generate(count: i32): void {
+  assert(instrumentCount > 0); // init was called
+  assert(count >= 1 && count <= MAX_BATCH_SIZE);
 
-  for (let i = 0; i < size; i++) {
+  for (let i = 0; i < count; i++) {
     const instrument = randomBelow(instrumentCount);
 
     // Random walk: the new price is the old one plus a small step (up to 0.1 %, at least 1 cent).
@@ -85,7 +82,6 @@ export function generate(count: i32): i32 {
     batch[offset + 5] = randomBelow(MAX_BOOK_QUANTITY + 1);
     batch[offset + 6] = randomBelow(MAX_BOOK_QUANTITY + 1);
   }
-  return size;
 }
 
 // Address of the batch buffer inside the Wasm memory.

@@ -1,47 +1,9 @@
+import { batchOf } from '../testing/batch';
 import { MetricsAggregator, emptyMetrics, orderBookImbalance, spread, vwap } from './metrics';
-
-interface Update {
-  instrument: number;
-  priceCents: number;
-  tradeQuantity: number;
-  bidCents: number;
-  askCents: number;
-  bidQuantity: number;
-  askQuantity: number;
-}
-
-// Builds a batch in the same flat layout that the Wasm generator writes.
-function batchOf(...updates: Partial<Update>[]): number[] {
-  return updates.flatMap((update) => {
-    const u: Update = {
-      instrument: 0,
-      priceCents: 10_000,
-      tradeQuantity: 1,
-      bidCents: 9_999,
-      askCents: 10_001,
-      bidQuantity: 100,
-      askQuantity: 100,
-      ...update,
-    };
-    return [
-      u.instrument,
-      u.priceCents,
-      u.tradeQuantity,
-      u.bidCents,
-      u.askCents,
-      u.bidQuantity,
-      u.askQuantity,
-    ];
-  });
-}
 
 describe('metric formulas', () => {
   it('gives the spread as ask minus bid', () => {
     expect(spread(10_196, 10_200)).toBe(4);
-  });
-
-  it('gives no spread before the first quote', () => {
-    expect(spread(null, null)).toBeNull();
   });
 
   it('weights the average price by quantity', () => {

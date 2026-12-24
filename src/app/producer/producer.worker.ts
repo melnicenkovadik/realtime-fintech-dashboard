@@ -19,6 +19,7 @@ async function start(settings: ProducerSettings): Promise<void> {
     // The seed is the only random value that comes from JavaScript.
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     const generator = createGenerator(module, settings.instrumentCount, seed);
+    run?.pause(); // one worker never keeps two timers
     run = new ProducerRun(generator, settings, (snapshot) =>
       send({ type: 'snapshot', ...snapshot }),
     );

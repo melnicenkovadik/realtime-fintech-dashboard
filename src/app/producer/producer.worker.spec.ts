@@ -74,6 +74,33 @@ describe('producer worker', () => {
     expect(last.type === 'snapshot' && last.updateCount).toBe(60);
   });
 
+  it('stops the first run when a second one is started', async () => {
+    send({ type: 'start', settings: SETTINGS });
+    await settle();
+    sent = [];
+    stubDownload(new Response(wasmFile as unknown as Uint8Array<ArrayBuffer>));
+    send({ type: 'start', settings: SETTINGS });
+    await settle();
+
+    vi.advanceTimersByTime(200);
+    expect(types()).toEqual(['ready', 'snapshot']); // one snapshot, so one timer
+  });
+
+  it('limits the download time, so a stalled request ends with an error', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const signals: unknown[] = [];
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return Promise.reject(new Error('signal timed out'));
+    });
+    send({ type: 'start', settings: SETTINGS });
+    await settle();
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    expect(signals).toEqual([timeout.mock.results[0].value]);
+    expect(types()).toEqual(['error']);
+    timeout.mockRestore();
+  });
+
   it('reports a missing Wasm file with the HTTP status', async () => {
     stubDownload(new Response('not found', { status: 404 }));
     send({ type: 'start', settings: SETTINGS });

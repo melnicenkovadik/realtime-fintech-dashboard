@@ -1,7 +1,8 @@
 // These tests run the compiled Wasm module, the same file that the app ships.
 import wasmFile from '../../../wasm/build/generator.wasm' with { loader: 'binary' };
 import { INSTRUMENT_SYMBOLS } from './instrument-symbols';
-import { FIELDS_PER_UPDATE, MetricsAggregator } from './metrics';
+import { FIELDS_PER_UPDATE, MarketUpdate, readUpdates } from './market-update';
+import { MetricsAggregator } from './metrics';
 import { MarketGenerator } from './producer-run';
 import { SETTING_LIMITS } from './settings';
 import { createGenerator } from './wasm-generator';
@@ -10,32 +11,8 @@ import { createGenerator } from './wasm-generator';
 // `*.wasm` declaration used by the app (a URL string).
 const wasmModule = new WebAssembly.Module(wasmFile as unknown as Uint8Array<ArrayBuffer>);
 
-interface Update {
-  instrument: number;
-  priceCents: number;
-  tradeQuantity: number;
-  bidCents: number;
-  askCents: number;
-  bidQuantity: number;
-  askQuantity: number;
-}
-
-function readUpdates(generator: MarketGenerator, size: number): Update[] {
-  const batch = generator.nextBatch(size);
-  const updates: Update[] = [];
-  for (let offset = 0; offset < batch.length; offset += FIELDS_PER_UPDATE) {
-    updates.push({
-      instrument: batch[offset],
-      priceCents: batch[offset + 1],
-      tradeQuantity: batch[offset + 2],
-      bidCents: batch[offset + 3],
-      askCents: batch[offset + 4],
-      bidQuantity: batch[offset + 5],
-      askQuantity: batch[offset + 6],
-    });
-  }
-  return updates;
-}
+const nextUpdates = (generator: MarketGenerator, size: number): MarketUpdate[] =>
+  readUpdates(generator.nextBatch(size));
 
 describe('Wasm generator', () => {
   it('has the same limits and batch layout as the TypeScript side', () => {
@@ -57,16 +34,14 @@ describe('Wasm generator', () => {
     }
   });
 
-  it('never returns more than 1000 updates and returns none for zero or less', () => {
+  it.each([1001, 0, -3])('stops with an error for a batch size of %i', (size) => {
     const generator = createGenerator(wasmModule, 5, 1);
-    expect(generator.nextBatch(5000).length).toBe(1000 * FIELDS_PER_UPDATE);
-    expect(generator.nextBatch(0).length).toBe(0);
-    expect(generator.nextBatch(-3).length).toBe(0);
+    expect(() => generator.nextBatch(size)).toThrow('The Wasm generator stopped at line');
   });
 
   // Rules from the task: bid below ask, positive prices, trade at the bid or the ask,
   // positive trade quantity, book quantities not negative.
-  function isValid(update: Update, instrumentCount: number): boolean {
+  function isValid(update: MarketUpdate, instrumentCount: number): boolean {
     return (
       Object.values(update).every(Number.isInteger) &&
       update.instrument >= 0 &&
@@ -90,11 +65,11 @@ describe('Wasm generator', () => {
     'generates valid values for %i instruments and batches of %i',
     (instrumentCount, batchSize) => {
       const generator = createGenerator(wasmModule, instrumentCount, 2026);
-      const invalid: Update[] = [];
+      const invalid: MarketUpdate[] = [];
       const seen = new Set<number>();
 
       for (let batch = 0; batch < 200; batch++) {
-        for (const update of readUpdates(generator, batchSize)) {
+        for (const update of nextUpdates(generator, batchSize)) {
           seen.add(update.instrument);
           if (!isValid(update, instrumentCount)) invalid.push(update);
         }
@@ -106,22 +81,20 @@ describe('Wasm generator', () => {
   );
 
   it('trades at the bid and at the ask', () => {
-    const updates = readUpdates(createGenerator(wasmModule, 5, 3), 1000);
+    const updates = nextUpdates(createGenerator(wasmModule, 5, 3), 1000);
     expect(updates.some((update) => update.priceCents === update.bidCents)).toBe(true);
     expect(updates.some((update) => update.priceCents === update.askCents)).toBe(true);
   });
 
-  it('keeps the instrument count inside 1 to 50', () => {
-    const tooMany = readUpdates(createGenerator(wasmModule, 51, 7), 1000);
-    expect(Math.max(...tooMany.map((update) => update.instrument))).toBeLessThan(50);
-
-    const tooFew = readUpdates(createGenerator(wasmModule, 0, 7), 1000);
-    expect(new Set(tooFew.map((update) => update.instrument))).toEqual(new Set([0]));
+  it.each([0, 51])('refuses to start with %i instruments', (instrumentCount) => {
+    expect(() => createGenerator(wasmModule, instrumentCount, 7)).toThrow(
+      'The Wasm generator stopped at line',
+    );
   });
 
   it('uses only the requested number of instruments', () => {
     const generator = createGenerator(wasmModule, 3, 7);
-    const used = new Set(readUpdates(generator, 1000).map((update) => update.instrument));
+    const used = new Set(nextUpdates(generator, 1000).map((update) => update.instrument));
     expect([...used].sort()).toEqual([0, 1, 2]);
   });
 
@@ -132,7 +105,7 @@ describe('Wasm generator', () => {
     let largestRelativeStep = 0;
 
     for (let batch = 0; batch < 50; batch++) {
-      for (const update of readUpdates(generator, 1000)) {
+      for (const update of nextUpdates(generator, 1000)) {
         const mid = (update.bidCents + update.askCents) / 2;
         const previous = lastMid.get(update.instrument);
         if (previous !== undefined) {
@@ -160,15 +133,14 @@ describe('Wasm generator', () => {
   it('stays near the start price on a long fast run', () => {
     // 5 million updates for one instrument is more than 4 minutes at the maximum rate.
     const generator = createGenerator(wasmModule, 1, 5);
-    const startBid = readUpdates(generator, 1)[0].bidCents;
+    const startBid = nextUpdates(generator, 1)[0].bidCents;
     let lowestBid = startBid;
     let highestBid = startBid;
 
     for (let batch = 0; batch < 5000; batch++) {
-      const values = generator.nextBatch(1000);
-      for (let offset = 3; offset < values.length; offset += FIELDS_PER_UPDATE) {
-        lowestBid = Math.min(lowestBid, values[offset]);
-        highestBid = Math.max(highestBid, values[offset]);
+      for (const { bidCents } of nextUpdates(generator, 1000)) {
+        lowestBid = Math.min(lowestBid, bidCents);
+        highestBid = Math.max(highestBid, bidCents);
       }
     }
 
@@ -186,7 +158,7 @@ describe('Wasm generator', () => {
   });
 
   it('still produces varied data for a zero seed', () => {
-    const updates = readUpdates(createGenerator(wasmModule, 5, 0), 100);
+    const updates = nextUpdates(createGenerator(wasmModule, 5, 0), 100);
     expect(new Set(updates.map((update) => update.tradeQuantity)).size).toBeGreaterThan(10);
   });
 
@@ -205,9 +177,7 @@ describe('Wasm generator', () => {
 
     for (let batch = 0; batch < 10; batch++) {
       const values = generator.nextBatch(1000);
-      for (let offset = 0; offset < values.length; offset += FIELDS_PER_UPDATE) {
-        expectedVolume += values[offset + 2];
-      }
+      for (const { tradeQuantity } of readUpdates(values)) expectedVolume += tradeQuantity;
       aggregator.addBatch(values);
     }
 

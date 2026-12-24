@@ -1,3 +1,4 @@
+import { batchOf } from '../testing/batch';
 import { MarketGenerator, ProducerRun, RunSnapshot, SNAPSHOT_INTERVAL_MS } from './producer-run';
 import { ProducerSettings } from './settings';
 
@@ -7,7 +8,7 @@ class FakeGenerator implements MarketGenerator {
 
   nextBatch(size: number): number[] {
     this.requestedSizes.push(size);
-    return Array.from({ length: size }, () => [0, 10_000, 2, 9_999, 10_001, 10, 10]).flat();
+    return batchOf(...Array.from({ length: size }, () => ({ tradeQuantity: 2 })));
   }
 }
 

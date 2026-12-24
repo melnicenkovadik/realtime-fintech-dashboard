@@ -1,15 +1,15 @@
-import { FIELDS_PER_UPDATE } from './metrics';
+import { FIELDS_PER_UPDATE } from './market-update';
 import { MarketGenerator } from './producer-run';
 
 // Functions and memory exported by wasm/assembly/generator.ts.
 interface GeneratorExports {
   memory: WebAssembly.Memory;
   init(instrumentCount: number, seed: number): void;
-  generate(count: number): number;
+  generate(count: number): void;
   batchPointer(): number;
 }
 
-// AssemblyScript calls this import when an assertion fails, for example an index out of range.
+// AssemblyScript calls this import when an assertion fails, for example a batch size out of range.
 function abort(_message: number, _fileName: number, line: number, column: number): never {
   throw new Error(`The Wasm generator stopped at line ${line}, column ${column}.`);
 }
@@ -28,8 +28,8 @@ export function createGenerator(
   return {
     // The result is a view into the Wasm memory. It is valid until the next call.
     nextBatch(size: number): Int32Array {
-      const written = wasm.generate(size);
-      return new Int32Array(wasm.memory.buffer, wasm.batchPointer(), written * FIELDS_PER_UPDATE);
+      wasm.generate(size);
+      return new Int32Array(wasm.memory.buffer, wasm.batchPointer(), size * FIELDS_PER_UPDATE);
     },
   };
 }

@@ -1,15 +1,15 @@
-export interface ProducerSettings {
-  instrumentCount: number;
-  updatesPerBatch: number;
-  batchIntervalMs: number;
-}
+// A new setting starts here. The compiler then asks for its limit, default and form field.
+export const SETTING_NAMES = ['instrumentCount', 'updatesPerBatch', 'batchIntervalMs'] as const;
+
+export type SettingName = (typeof SETTING_NAMES)[number];
+export type ProducerSettings = Record<SettingName, number>;
 
 export interface SettingLimit {
   min: number;
   max: number;
 }
 
-export const SETTING_LIMITS: Record<keyof ProducerSettings, SettingLimit> = {
+export const SETTING_LIMITS: Record<SettingName, SettingLimit> = {
   instrumentCount: { min: 1, max: 50 },
   updatesPerBatch: { min: 1, max: 1000 },
   batchIntervalMs: { min: 50, max: 2000 },
@@ -32,14 +32,10 @@ export function settingError(value: unknown, limit: SettingLimit): string | null
   return null;
 }
 
-type UncheckedSettings = { [K in keyof ProducerSettings]: unknown };
-
-export function isValidSettings(settings: UncheckedSettings): settings is ProducerSettings {
-  return (
-    settingError(settings.instrumentCount, SETTING_LIMITS.instrumentCount) === null &&
-    settingError(settings.updatesPerBatch, SETTING_LIMITS.updatesPerBatch) === null &&
-    settingError(settings.batchIntervalMs, SETTING_LIMITS.batchIntervalMs) === null
-  );
+export function isValidSettings(
+  settings: Record<SettingName, unknown>,
+): settings is ProducerSettings {
+  return SETTING_NAMES.every((name) => settingError(settings[name], SETTING_LIMITS[name]) === null);
 }
 
 // Nominal rate across all instruments, for example 100 updates every 500 ms is 200 per second.

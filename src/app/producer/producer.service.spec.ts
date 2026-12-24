@@ -230,15 +230,17 @@ describe('ProducerService', () => {
     it('shows a message when the worker script itself cannot load', () => {
       currentWorker().crash('');
       expect(service.status()).toBe('error');
-      expect(service.errorMessage()).toBe('The producer worker could not start or stopped.');
+      expect(service.errorMessage()).toBe('The producer worker could not load. Reload the page.');
     });
 
-    it('can start again after an error', () => {
+    it('can restart after an error, with the settings of the failed run', () => {
+      service.apply(NEW_SETTINGS);
       currentWorker().emit({ type: 'error', message: 'failed' });
-      service.apply(service.settings());
+      service.restart();
+      expect(currentWorker().commands).toEqual([{ type: 'start', settings: NEW_SETTINGS }]);
       currentWorker().emit({ type: 'ready' });
 
-      expect(workers.length).toBe(2);
+      expect(workers.length).toBe(3);
       expect(service.status()).toBe('running');
       expect(service.errorMessage()).toBeNull();
     });

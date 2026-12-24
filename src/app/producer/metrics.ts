@@ -1,4 +1,5 @@
 import { INSTRUMENT_SYMBOLS } from './instrument-symbols';
+import { MarketUpdate, readUpdates } from './market-update';
 
 // What the dashboard shows for one instrument. `null` means "unavailable".
 export interface InstrumentMetrics {
@@ -10,18 +11,8 @@ export interface InstrumentMetrics {
   imbalance: number | null;
 }
 
-// Layout of one update in a batch. It must match wasm/assembly/generator.ts.
-export const FIELDS_PER_UPDATE = 7;
-const INSTRUMENT = 0;
-const TRADE_PRICE = 1;
-const TRADE_QUANTITY = 2;
-const BID = 3;
-const ASK = 4;
-const BID_QUANTITY = 5;
-const ASK_QUANTITY = 6;
-
-export function spread(bidCents: number | null, askCents: number | null): number | null {
-  return bidCents === null || askCents === null ? null : askCents - bidCents;
+export function spread(bidCents: number, askCents: number): number {
+  return askCents - bidCents;
 }
 
 // `notionalCents` is sum(tradePrice * tradeQuantity).
@@ -34,13 +25,9 @@ export function orderBookImbalance(bidQuantity: number, askQuantity: number): nu
   return total === 0 ? null : (bidQuantity - askQuantity) / total;
 }
 
-// Running state of one instrument. Only totals and the latest values, never the history.
+// Running state of one instrument. Only totals and the latest update, never the history.
 interface InstrumentTotals {
-  lastPriceCents: number | null;
-  bidCents: number | null;
-  askCents: number | null;
-  bidQuantity: number;
-  askQuantity: number;
+  latest: MarketUpdate | null;
   volume: number;
   // WHY: a plain number is exact up to 2^53. At the maximum rate and price that takes hours,
   // and after that the error is far below one cent, so BigInt is not needed here.
@@ -55,11 +42,7 @@ export class MetricsAggregator {
 
   constructor(instrumentCount: number) {
     this.totals = Array.from({ length: instrumentCount }, () => ({
-      lastPriceCents: null,
-      bidCents: null,
-      askCents: null,
-      bidQuantity: 0,
-      askQuantity: 0,
+      latest: null,
       volume: 0,
       notionalCents: 0,
     }));
@@ -70,30 +53,23 @@ export class MetricsAggregator {
   }
 
   addBatch(batch: ArrayLike<number>): void {
-    for (let offset = 0; offset < batch.length; offset += FIELDS_PER_UPDATE) {
-      const totals = this.totals[batch[offset + INSTRUMENT]];
-      const tradePrice = batch[offset + TRADE_PRICE];
-      const tradeQuantity = batch[offset + TRADE_QUANTITY];
-
-      totals.lastPriceCents = tradePrice;
-      totals.volume += tradeQuantity;
-      totals.notionalCents += tradePrice * tradeQuantity;
-      totals.bidCents = batch[offset + BID];
-      totals.askCents = batch[offset + ASK];
-      totals.bidQuantity = batch[offset + BID_QUANTITY];
-      totals.askQuantity = batch[offset + ASK_QUANTITY];
+    for (const update of readUpdates(batch)) {
+      const totals = this.totals[update.instrument];
+      totals.latest = update;
+      totals.volume += update.tradeQuantity;
+      totals.notionalCents += update.priceCents * update.tradeQuantity;
       this.updates++;
     }
   }
 
   snapshot(): InstrumentMetrics[] {
-    return this.totals.map((totals, index) => ({
+    return this.totals.map(({ latest, volume, notionalCents }, index) => ({
       symbol: INSTRUMENT_SYMBOLS[index],
-      lastPriceCents: totals.lastPriceCents,
-      spreadCents: spread(totals.bidCents, totals.askCents),
-      volume: totals.volume,
-      vwapCents: vwap(totals.notionalCents, totals.volume),
-      imbalance: orderBookImbalance(totals.bidQuantity, totals.askQuantity),
+      lastPriceCents: latest && latest.priceCents,
+      spreadCents: latest && spread(latest.bidCents, latest.askCents),
+      volume,
+      vwapCents: vwap(notionalCents, volume),
+      imbalance: latest && orderBookImbalance(latest.bidQuantity, latest.askQuantity),
     }));
   }
 }
