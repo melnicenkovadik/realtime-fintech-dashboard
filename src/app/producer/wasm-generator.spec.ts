@@ -1,7 +1,9 @@
 // These tests run the compiled Wasm module, the same file that the app ships.
 import wasmFile from '../../../wasm/build/generator.wasm' with { loader: 'binary' };
+import { INSTRUMENT_SYMBOLS } from './instrument-symbols';
 import { FIELDS_PER_UPDATE, MetricsAggregator } from './metrics';
 import { MarketGenerator } from './producer-run';
+import { SETTING_LIMITS } from './settings';
 import { createGenerator } from './wasm-generator';
 
 // WHY: with the `binary` loader the import is the file content, but TypeScript only knows the
@@ -36,6 +38,18 @@ function readUpdates(generator: MarketGenerator, size: number): Update[] {
 }
 
 describe('Wasm generator', () => {
+  it('has the same limits and batch layout as the TypeScript side', () => {
+    const exports = new WebAssembly.Instance(wasmModule, { env: { abort: () => undefined } })
+      .exports;
+    const constant = (name: string): number => (exports[name] as WebAssembly.Global<'i32'>).value;
+
+    expect(constant('MAX_INSTRUMENTS')).toBe(SETTING_LIMITS.instrumentCount.max);
+    expect(constant('MAX_BATCH_SIZE')).toBe(SETTING_LIMITS.updatesPerBatch.max);
+    expect(constant('FIELDS_PER_UPDATE')).toBe(FIELDS_PER_UPDATE);
+    // Every instrument needs its own symbol: the table uses it as the row key.
+    expect(new Set(INSTRUMENT_SYMBOLS).size).toBe(SETTING_LIMITS.instrumentCount.max);
+  });
+
   it('returns batches of the requested size', () => {
     const generator = createGenerator(wasmModule, 5, 1);
     for (const size of [1, 7, 100, 1000]) {

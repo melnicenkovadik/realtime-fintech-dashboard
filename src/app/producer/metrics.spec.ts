@@ -1,11 +1,4 @@
-import {
-  FIELDS_PER_UPDATE,
-  MetricsAggregator,
-  emptyMetrics,
-  orderBookImbalance,
-  spread,
-  vwap,
-} from './metrics';
+import { MetricsAggregator, emptyMetrics, orderBookImbalance, spread, vwap } from './metrics';
 
 interface Update {
   instrument: number;
@@ -199,9 +192,5 @@ describe('MetricsAggregator', () => {
     const [row] = aggregator.snapshot();
     expect(row.volume).toBe(100_000_000);
     expect(row.vwapCents).toBe(50_000); // the price sum here is 5e12, an i32 holds about 2.1e9
-  });
-
-  it('reads updates in groups of seven values', () => {
-    expect(batchOf({}).length).toBe(FIELDS_PER_UPDATE);
   });
 });

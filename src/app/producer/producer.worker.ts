@@ -30,17 +30,18 @@ async function start(settings: ProducerSettings): Promise<void> {
 }
 
 async function loadGeneratorModule(): Promise<WebAssembly.Module> {
-  let response: Response;
+  let bytes: ArrayBuffer;
   try {
-    response = await fetch(wasmUrl);
-  } catch {
-    throw new Error('Could not download the Wasm generator. Check the network connection.');
-  }
-  if (!response.ok) {
-    throw new Error(`Could not download the Wasm generator (HTTP ${response.status}).`);
+    // The time limit stops a stalled request from leaving the app in "Starting" forever.
+    const response = await fetch(wasmUrl, { signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    bytes = await response.arrayBuffer();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not download the Wasm generator (${reason}).`);
   }
   try {
-    return await WebAssembly.compile(await response.arrayBuffer());
+    return await WebAssembly.compile(bytes);
   } catch {
     throw new Error('The Wasm generator file is damaged and could not be compiled.');
   }
