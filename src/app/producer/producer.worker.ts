@@ -20,13 +20,16 @@ async function start(settings: ProducerSettings): Promise<void> {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     const generator = createGenerator(module, settings.instrumentCount, seed);
     run?.pause(); // one worker never keeps two timers
-    run = new ProducerRun(generator, settings, (snapshot) =>
-      send({ type: 'snapshot', ...snapshot }),
+    run = new ProducerRun(
+      generator,
+      settings,
+      (snapshot) => send({ type: 'snapshot', ...snapshot }),
+      sendError,
     );
     run.start();
     send({ type: 'ready' });
   } catch (error) {
-    send({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    sendError(error);
   }
 }
 
@@ -38,8 +41,7 @@ async function loadGeneratorModule(): Promise<WebAssembly.Module> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     bytes = await response.arrayBuffer();
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`Could not download the Wasm generator (${reason}).`);
+    throw new Error(`Could not download the Wasm generator (${messageOf(error)}).`);
   }
   try {
     return await WebAssembly.compile(bytes);
@@ -50,4 +52,12 @@ async function loadGeneratorModule(): Promise<WebAssembly.Module> {
 
 function send(event: WorkerEvent): void {
   postMessage(event);
+}
+
+function sendError(error: unknown): void {
+  send({ type: 'error', message: messageOf(error) });
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

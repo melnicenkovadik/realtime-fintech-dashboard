@@ -26,6 +26,7 @@ export class ProducerRun {
     private readonly generator: MarketGenerator,
     private readonly settings: ProducerSettings,
     private readonly publish: (snapshot: RunSnapshot) => void,
+    private readonly fail: (error: unknown) => void,
   ) {
     this.aggregator = new MetricsAggregator(settings.instrumentCount);
     // For example every 2nd batch at 50 ms, every batch at 100 ms and slower.
@@ -41,14 +42,25 @@ export class ProducerRun {
 
   pause(): void {
     if (this.timer === null) return;
-    clearInterval(this.timer);
-    this.timer = null;
+    this.stopTimer();
     // The last batches may be newer than the last snapshot. Show the final totals.
     if (this.batchesSinceSnapshot > 0) this.publishSnapshot();
   }
 
+  private stopTimer(): void {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+  }
+
   private produceBatch(): void {
-    this.aggregator.addBatch(this.generator.nextBatch(this.settings.updatesPerBatch));
+    try {
+      this.aggregator.addBatch(this.generator.nextBatch(this.settings.updatesPerBatch));
+    } catch (error) {
+      // A broken generator cannot continue: the run ends here and the page shows the reason.
+      this.stopTimer();
+      this.fail(error);
+      return;
+    }
     this.batchesSinceSnapshot++;
     if (this.batchesSinceSnapshot >= this.batchesPerSnapshot) this.publishSnapshot();
   }

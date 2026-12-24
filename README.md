@@ -104,6 +104,11 @@ src/app/testing/               test helpers: a fake Web Worker and a batch build
   the page shows it instead of hiding it.
 - **One signal for the run state.** Apply replaces the whole state in one step, so the page never
   shows values of two runs together.
+- **`setInterval` in the worker.** One batch takes a small part of a millisecond, so the timer keeps
+  its rate: at 50 / 1000 / 50 ms I measured 20,000 updates per second in Chrome. A chain of
+  `setTimeout` calls with drift correction would add code and no accuracy here.
+- **One small object per update.** The aggregator reads each update as a `MarketUpdate` with named
+  fields. This costs about 1 ms of CPU per second at the maximum rate, and the code is easier to read.
 - **Pause and resume** stop and start the timer in the same worker. After Resume the next batch
   comes one full interval later, so nothing is generated for the paused time.
 - **The first batch comes one interval after the start.** This follows "time between batches" and
@@ -120,7 +125,7 @@ src/app/testing/               test helpers: a fake Web Worker and a batch build
 
 ## Tests
 
-`npm test` runs 112 tests with Vitest. No test waits for real time: timers are fake.
+`npm test` runs 113 tests with Vitest. No test waits for real time: timers are fake.
 
 - `producer/metrics.spec.ts`: formulas, the worked example, zero denominators, separate
   instruments, every trade counted once, totals above the 32-bit range.

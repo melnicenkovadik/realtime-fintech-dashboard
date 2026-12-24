@@ -15,12 +15,14 @@ class FakeGenerator implements MarketGenerator {
 describe('ProducerRun', () => {
   let generator: FakeGenerator;
   let snapshots: RunSnapshot[];
+  let errors: unknown[];
 
   function createRun(settings: Partial<ProducerSettings> = {}): ProducerRun {
     return new ProducerRun(
       generator,
       { instrumentCount: 1, updatesPerBatch: 10, batchIntervalMs: 500, ...settings },
       (snapshot) => snapshots.push(snapshot),
+      (error) => errors.push(error),
     );
   }
 
@@ -30,6 +32,7 @@ describe('ProducerRun', () => {
     vi.useFakeTimers();
     generator = new FakeGenerator();
     snapshots = [];
+    errors = [];
   });
 
   afterEach(() => {
@@ -119,6 +122,20 @@ describe('ProducerRun', () => {
 
     run.pause();
     expect(lastSnapshot().updateCount).toBe(30);
+  });
+
+  it('stops and reports the reason when the generator fails', () => {
+    createRun().start();
+    vi.advanceTimersByTime(500);
+    const failure = new Error('The Wasm generator stopped at line 1, column 1.');
+    const nextBatch = vi.spyOn(generator, 'nextBatch').mockImplementation(() => {
+      throw failure;
+    });
+
+    vi.advanceTimersByTime(5_000);
+    expect(errors).toEqual([failure]);
+    expect(nextBatch).toHaveBeenCalledTimes(1); // the timer is stopped
+    expect(snapshots.length).toBe(1);
   });
 
   it('does not publish again on pause when nothing new was generated', () => {
