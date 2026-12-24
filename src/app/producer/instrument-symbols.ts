@@ -1,4 +1,5 @@
 // The generator works with instrument indexes. The symbol is only a display name.
+// prettier-ignore
 export const INSTRUMENT_SYMBOLS: readonly string[] = [
   'ALFA', 'BETA', 'GAMA', 'DLTA', 'EPSN', 'ZETA', 'THTA', 'IOTA', 'KAPA', 'LMDA',
   'SGMA', 'OMGA', 'BRVO', 'CHRL', 'ECHO', 'FXTR', 'GOLF', 'HOTL', 'INDA', 'JULT',

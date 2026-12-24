@@ -10,7 +10,12 @@
   --positive: light-dark(#0f7b3e, #4ade80);
   --negative: light-dark(#c02626, #f87171);
   --warning: light-dark(#92600a, #fbbf24);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   font-size: 16px;
   line-height: 1.45;
 }

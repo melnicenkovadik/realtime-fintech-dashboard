@@ -8,6 +8,7 @@
     "start": "ng serve",
     "prebuild": "npm run build:wasm",
     "build": "ng build",
+    "typecheck:worker": "tsc -p tsconfig.worker.json --noEmit",
     "pretest": "npm run build:wasm",
     "test": "ng test --no-watch --no-progress"
   },

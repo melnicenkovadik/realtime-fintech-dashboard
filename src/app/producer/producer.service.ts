@@ -13,7 +13,12 @@ export const STATUS_LABELS: Record<ProducerStatus, string> = {
 };
 
 // The part of the Worker API that the service uses. Tests replace it with a fake.
-export type ProducerWorker = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror'>;
+export interface ProducerWorker {
+  onmessage: ((event: MessageEvent<WorkerEvent>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+  postMessage(command: WorkerCommand): void;
+  terminate(): void;
+}
 
 export const WORKER_FACTORY = new InjectionToken<() => ProducerWorker>('WORKER_FACTORY', {
   providedIn: 'root',
@@ -69,11 +74,12 @@ export class ProducerService {
     this.worker = worker;
     // WHY: a message from an old worker can still arrive after the worker was replaced.
     // Every handler checks that its worker is still the current one and ignores the rest.
-    worker.onmessage = (event: MessageEvent<WorkerEvent>) => {
+    worker.onmessage = (event) => {
       if (this.worker === worker) this.handle(event.data);
     };
-    worker.onerror = (event: ErrorEvent) => {
-      if (this.worker === worker) this.fail(event.message || 'The producer worker crashed.');
+    worker.onerror = (event) => {
+      if (this.worker === worker)
+        this.fail(event.message || 'The producer worker could not start or stopped.');
     };
     this.send({ type: 'start', settings });
   }
