@@ -9,12 +9,13 @@ export const MAX_BATCH_SIZE: i32 = 1000;
 export const FIELDS_PER_UPDATE: i32 = 7;
 
 const MIN_MID_CENTS: i32 = 100; // $1.00, keeps the bid positive
-const MAX_MID_CENTS: i32 = 1_000_000; // $10,000.00
 const MAX_HALF_SPREAD_CENTS: i32 = 3;
 const MAX_TRADE_QUANTITY: i32 = 100;
 const MAX_BOOK_QUANTITY: i32 = 1000;
 
-// State kept between calls: the mid price of every instrument and the random generator state.
+// State kept between calls: the start and the current mid price of every instrument,
+// and the random generator state.
+const startCents = new StaticArray<i32>(MAX_INSTRUMENTS);
 const midCents = new StaticArray<i32>(MAX_INSTRUMENTS);
 let instrumentCount: i32 = 0;
 let randomState: u32 = 1;
@@ -48,7 +49,8 @@ export function init(count: i32, seed: u32): void {
   // xorshift32 never leaves state 0, so a zero seed is replaced.
   randomState = seed != 0 ? seed : 0x9e3779b9;
   for (let i = 0; i < instrumentCount; i++) {
-    midCents[i] = 5_000 + randomBelow(45_001); // $50.00 to $500.00
+    startCents[i] = 5_000 + randomBelow(45_001); // $50.00 to $500.00
+    midCents[i] = startCents[i];
   }
 }
 
@@ -61,9 +63,13 @@ export function generate(count: i32): i32 {
     const instrument = randomBelow(instrumentCount);
 
     // Random walk: the new price is the old one plus a small step (up to 0.1 %, at least 1 cent).
-    const maxStep = max(1, midCents[instrument] / 1000);
+    const previous = midCents[instrument];
+    const maxStep = max(1, previous / 1000);
     const step = randomBelow(2 * maxStep + 1) - maxStep;
-    const mid = clamp(midCents[instrument] + step, MIN_MID_CENTS, MAX_MID_CENTS);
+    // A weak pull back to the start price. Without it a long fast run drifts far away
+    // and ends at the price floor.
+    const pull = (startCents[instrument] - previous) / 256;
+    const mid = max(MIN_MID_CENTS, previous + step + pull);
     midCents[instrument] = mid;
 
     const bid = mid - 1 - randomBelow(MAX_HALF_SPREAD_CENTS);
