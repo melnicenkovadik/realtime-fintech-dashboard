@@ -52,7 +52,7 @@ describe('navigation', () => {
 
   it('shows a producer error on every page and starts a new run on "Try again"', async () => {
     const fixture = TestBed.createComponent(App);
-    const shell: HTMLElement = fixture.nativeElement;
+    const shell = fixture.nativeElement as HTMLElement;
     await TestBed.inject(Router).navigateByUrl('/settings');
     workers[0].emit({
       type: 'error',

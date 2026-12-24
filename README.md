@@ -19,6 +19,7 @@ npm start        # builds the Wasm file, then serves http://localhost:4200
 
 ```bash
 npm test                  # builds the Wasm file, then runs all unit tests once
+npm run lint              # ESLint (TypeScript, templates, accessibility) and Prettier
 npm run build             # production build into dist/market-dashboard/browser
 npm run build:wasm        # only wasm/assembly/generator.ts -> wasm/build/generator.wasm
 ```
@@ -148,7 +149,7 @@ src/app/testing/               test helpers: a fake Web Worker and a batch build
 Vercel is connected to this repository. Every push to `main` starts a build on Vercel with the
 command from `vercel.json`: `npm test && npm run build`. The tests run first (this also builds the
 Wasm file), so a failing test stops the deployment and the previous version stays live. There is
-no manual step.
+no manual step. Lint is a local check and does not block a deployment.
 
 ## Limits
 

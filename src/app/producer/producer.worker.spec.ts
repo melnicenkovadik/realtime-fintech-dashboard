@@ -33,7 +33,7 @@ describe('producer worker', () => {
     sent = [];
     vi.stubGlobal('postMessage', (event: WorkerEvent) => sent.push(event));
     // WHY: with the `binary` loader the import is the file content, not the URL string.
-    stubDownload(new Response(wasmFile as unknown as Uint8Array<ArrayBuffer>));
+    stubDownload(new Response(wasmFile));
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   });
 
@@ -78,7 +78,7 @@ describe('producer worker', () => {
     send({ type: 'start', settings: SETTINGS });
     await settle();
     sent = [];
-    stubDownload(new Response(wasmFile as unknown as Uint8Array<ArrayBuffer>));
+    stubDownload(new Response(wasmFile));
     send({ type: 'start', settings: SETTINGS });
     await settle();
 

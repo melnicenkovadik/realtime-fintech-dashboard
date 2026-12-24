@@ -9,7 +9,9 @@
     "prebuild": "npm run build:wasm",
     "build": "ng build",
     "pretest": "npm run build:wasm",
-    "test": "ng test --no-watch --no-progress"
+    "test": "ng test --no-watch --no-progress",
+    "prelint": "npm run build:wasm",
+    "lint": "eslint . && prettier --check src wasm/assembly README.md"
   },
   "private": true,
   "engines": {
@@ -30,10 +32,14 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "^22.9.0",
     "assemblyscript": "^0.28.21",
+    "eslint": "^10.17.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.0.0"
   }
 }

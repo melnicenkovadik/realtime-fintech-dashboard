@@ -12,7 +12,7 @@ describe('SettingsPage', () => {
   let producer: ProducerService;
 
   const input = (id: string): HTMLInputElement => page.querySelector<HTMLInputElement>(`#${id}`)!;
-  const errorOf = (id: string): string => page.querySelector(`#${id}-error`)!.textContent!.trim();
+  const errorOf = (id: string): string => page.querySelector(`#${id}-error`)!.textContent.trim();
   const applyButton = (): HTMLButtonElement =>
     page.querySelector<HTMLButtonElement>('button[type=submit]')!;
 
@@ -32,7 +32,7 @@ describe('SettingsPage', () => {
     TestBed.configureTestingModule({ providers: [provideFakeWorkers(workers), provideRouter([])] });
     producer = TestBed.inject(ProducerService);
     fixture = TestBed.createComponent(SettingsPage);
-    page = fixture.nativeElement;
+    page = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
   });
 

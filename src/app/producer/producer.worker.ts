@@ -41,7 +41,9 @@ async function loadGeneratorModule(): Promise<WebAssembly.Module> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     bytes = await response.arrayBuffer();
   } catch (error) {
-    throw new Error(`Could not download the Wasm generator (${messageOf(error)}).`);
+    throw new Error(`Could not download the Wasm generator (${messageOf(error)}).`, {
+      cause: error,
+    });
   }
   try {
     return await WebAssembly.compile(bytes);
