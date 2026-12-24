@@ -53,3 +53,4 @@ Thumbs.db
 
 # Compiled Wasm (built from wasm/assembly by `npm run build:wasm`)
 /wasm/build
+/.tmp-run

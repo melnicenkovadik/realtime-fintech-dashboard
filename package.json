@@ -1,12 +1,15 @@
 {
-  "name": "market-dashboard",
+  "name": "realtime-fintech-dashboard",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "build:wasm": "asc wasm/assembly/generator.ts --outFile wasm/build/generator.wasm --optimize --runtime stub",
+    "prestart": "npm run build:wasm",
     "start": "ng serve",
+    "prebuild": "npm run build:wasm",
     "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "pretest": "npm run build:wasm",
+    "test": "ng test --no-watch --no-progress"
   },
   "private": true,
   "packageManager": "npm@11.16.0",
@@ -24,6 +27,7 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
+    "assemblyscript": "^0.28.21",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
