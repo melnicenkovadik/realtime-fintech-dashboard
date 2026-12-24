@@ -4,6 +4,8 @@ Test task "Realtime Fintech Dashboard". An Angular app with two pages: a live ma
 the settings of the data producer. The data comes from a small WebAssembly library that I wrote in
 AssemblyScript. It runs inside a Web Worker.
 
+**Live:** https://realtime-fintech-dashboard.vercel.app (settings page: [`/settings`](https://realtime-fintech-dashboard.vercel.app/settings))
+
 Stack: Angular 22 (zoneless, signals, signal forms), TypeScript strict, AssemblyScript 0.28,
 Vitest. No other runtime libraries.
 
