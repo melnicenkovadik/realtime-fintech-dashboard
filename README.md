@@ -119,8 +119,8 @@ src/app/testing/               test helpers: a fake Web Worker and a batch build
 - **Sums are plain numbers.** They are exact up to 2^53. With the maximum settings and one
   instrument that takes many hours, and after that the error is far below one cent. I did not
   use BigInt for this.
-- **Normal URLs (`/settings`).** The host sends every address that is not a file to `index.html`
-  (the rewrite in `vercel.json`), so a direct link and a reload of any page work.
+- **Normal URLs (`/settings`).** The host sends every address without a file extension to
+  `index.html` (the rewrite in `vercel.json`), so a direct link and a reload of any page work.
 - **Signal forms.** The form state is signals like the rest of the app. The rules are one plain
   function (`settingError`) that the form, the service and the tests share.
 - **Apply always starts a new run,** also with unchanged values. It is the way to restart and

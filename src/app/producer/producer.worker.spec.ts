@@ -124,7 +124,10 @@ describe('producer worker', () => {
     send({ type: 'start', settings: SETTINGS });
     await settle();
     expect(sent).toEqual([
-      { type: 'error', message: 'The Wasm generator file is damaged and could not be compiled.' },
+      {
+        type: 'error',
+        message: expect.stringMatching(/^Could not compile the Wasm generator \(.+\)\.$/) as string,
+      },
     ]);
   });
 });

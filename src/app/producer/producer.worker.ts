@@ -47,8 +47,10 @@ async function loadGeneratorModule(): Promise<WebAssembly.Module> {
   }
   try {
     return await WebAssembly.compile(bytes);
-  } catch {
-    throw new Error('The Wasm generator file is damaged and could not be compiled.');
+  } catch (error) {
+    throw new Error(`Could not compile the Wasm generator (${messageOf(error)}).`, {
+      cause: error,
+    });
   }
 }
 

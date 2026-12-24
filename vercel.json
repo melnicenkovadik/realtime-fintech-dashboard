@@ -3,5 +3,5 @@
   "framework": null,
   "buildCommand": "npm test && npm run build",
   "outputDirectory": "dist/market-dashboard/browser",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!.*\\.).*)", "destination": "/index.html" }]
 }

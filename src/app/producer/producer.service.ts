@@ -7,7 +7,7 @@ export type ProducerStatus = 'starting' | 'running' | 'paused' | 'error';
 
 // The browser gives no reason when the worker file itself cannot load. The usual cause is a new
 // version on the server while this tab still has the old one.
-const WORKER_LOST_MESSAGE = 'The producer worker could not load. Reload the page.';
+const WORKER_LOST_MESSAGE = 'The producer worker could not load. Try again or reload the page.';
 
 interface RunState {
   runNumber: number;
